@@ -151,6 +151,16 @@ m["players"]["<player_id>"]["target_share_l4"]
   matched yet. Say which, if you can tell from Sleeper's `injury_status`, rather than guessing.
 - **Cite `meta["file"]`** when you use these numbers, and say which games they cover
   (`meta["games_through_week"]`).
+- **Lead with the numbers that drive each position's points**, and show `_l4` beside `_season` so
+  a change stands out:
+  - WR/TE: `wopr`, `target_share`, `air_yards_share`, `rz_targets`; add `separation` when present.
+  - RB: `rush_share`, `rz_carries`, `gl_carries`, `target_share`; add `ryoe_per_att` when present.
+  - QB: `qb_epa_per_dropback`, `scrambles` plus `carries` (designed runs), `time_to_throw`.
+  - DL/LB: `def_snap_pct`, `tackle_share`, `solo_tackles` (if the league pays solos more), `sacks`,
+    `qb_hits`, `tfl`.
+  - DB: `def_snap_pct`, `tackle_share`, `pass_def`, `nickel_share` when present.
+  - Game script: `team_plays_pg` and `team_proe` explain volume (a pass-heavy, fast offense feeds
+    its pass catchers; a run-heavy one feeds RBs and the other side's tacklers).
 - **Usage is the point.** Pair it with Sleeper's points: a rising `target_share_l4` against flat
   points says opportunity is growing, and a snap share drop explains a bad week. These are past
   usage, not projections. League-scored IDP projections come from the AI-IDP connector, if it's
@@ -169,9 +179,17 @@ m["players"]["<player_id>"]["target_share_l4"]
 - **"What if I'd started X instead of Y?"** Swap the two players' points in that week's score, then
   rerun `standings()` on the edited matchups. Say clearly that it's a what-if.
 - **Max points:** compare each team's `ppts` with `fpts` to find who left the most on the bench.
-- **"Who should I pick up / is this a fluke?"** Join a roster's player IDs to `load_metrics()` and
-  compare each player's `_l4` usage with his `_season` usage.
+- **"Who should I pick up / is this a fluke?"** Get usage for the roster (`player_usage` with its
+  player IDs, or `load_metrics()`) and compare each player's `_l4` with his `_season`. A points
+  spike with flat `wopr` or `rush_share` is likely a fluke (a long touchdown); a spike that comes
+  with a jump in share is a role change.
+- **"Is my RB losing work?"** Compare `rush_share_l4` and `gl_carries_l4` with the season. Fewer
+  goal-line carries hurts touchdowns before it shows in total carries.
+- **"Which of my defenders is safest?"** Rank by `def_snap_pct_l4` and `tackle_share_l4`: an
+  every-down LB with a high tackle share has the steadiest floor in tackle-heavy scoring.
 
-Players: map Sleeper player IDs to names with `/players/nfl` (large, about 5 MB: fetch once and
-cache it), or ask the user. If the AI-IDP connector is connected, its tools give IDP projections
+Players: the usage file has a `name` for every player with games this season, so `player_usage`
+names most of a roster. For anyone else (kickers, players with no games yet), map Sleeper player
+IDs with `/players/nfl` (large, about 5 MB: fetch once and cache it), or ask the user. To look a
+player up by name, pass `names` to `player_usage`. If the AI-IDP connector is connected, its tools give IDP projections
 and matchups for defensive players.
