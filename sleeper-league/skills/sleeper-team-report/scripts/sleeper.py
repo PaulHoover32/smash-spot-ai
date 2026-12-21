@@ -165,7 +165,7 @@ def metrics_table(doc: dict) -> dict:
 
 def load_metrics(teams: list[str] | None = None) -> dict:
     """The latest player metrics: every player, or only `teams` (Sleeper codes such as "LAR"),
-    which fetches one small file per team instead of the full file (~200 KB).
+    which fetches one small file per team instead of the full file (~450 KB).
 
     Returns {"meta": {...}, "players": {sleeper_id: {column: value}}}. Cite meta["file"].
     """

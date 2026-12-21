@@ -1,6 +1,6 @@
 ---
 name: sleeper-team-report
-description: Analyze a Sleeper fantasy football league - standings, all-play records, luck, power rankings, weekly finishes, player points per start, lineup what-ifs, and player usage (snap share, targets, carries, pass rush, base/nickel roles). Use when the user gives a Sleeper league ID or username, or asks how their Sleeper league, team or players are really doing.
+description: Analyze a Sleeper fantasy football league - standings, all-play records, luck, power rankings, weekly finishes, player points per start, lineup what-ifs, and player usage (snap share, targets, air yards, red-zone looks, Next Gen Stats, tackle share, pass rush, base/nickel roles). Use when the user gives a Sleeper league ID or username, or asks how their Sleeper league, team or players are really doing.
 ---
 
 # Sleeper league analysis
@@ -117,23 +117,35 @@ Weekly usage from the AI-IDP model pipeline: public NFL data (nflverse) for ever
 Sleeper ID, keyed by the same player IDs as `players`, `starters` and `players_points`. Two ways
 to get it, same columns either way:
 
-- **The connector's `player_usage` tool** (preferred): pass Sleeper player IDs (up to 60) or NFL
-  teams (up to 4). It needs no domain setting. Copy the numbers you need into your code.
+- **The connector's `player_usage` tool** (preferred): pass Sleeper player IDs (up to 60), player
+  names (up to 10; each returns up to 5 matches, so check team and position) or NFL teams (up to
+  4). It needs no domain setting. Copy the numbers you need into your code.
 - **`sl.load_metrics()`** in code, if the connector isn't set up: works only when the user has
   allowed `obqrytnnrjikpunnpbvf.supabase.co`. Pass `teams=["LAR", "SEA"]` to fetch only those NFL
-  teams' small files (about 7 KB each) instead of the full file (about 200 KB).
+  teams' small files (about 15 KB each) instead of the full file (about 450 KB).
 
 ```python
 m = sl.load_metrics()
 m["players"]["<player_id>"]["target_share_l4"]
 ```
 
-- **Columns, each for `_season` (this season so far) and `_l4` (his last 4 games):** `games`,
-  `off_snap_pct`, `def_snap_pct`, `targets`, `target_share`, `carries`, `qb_epa_per_dropback`
-  (only with 5+ dropbacks), `tackles` (solo + assists), `sacks`, `qb_hits`, `tfl`, `pass_def`,
-  `base_share`, `nickel_share`. Plus `pos` and `team` (Sleeper codes).
-- **Null means not applicable or not available**, never zero: a defender has no `targets`. Base
-  and nickel share are null when participation data lags. `meta["notes"]` says why.
+- **Columns, each for `_season` (this season so far) and `_l4` (his last 4 games):**
+  - `games`
+  - Offense: `off_snap_pct`, `targets`, `target_share`, `air_yards`, `air_yards_share`, `adot`
+    (air yards per target), `wopr` (1.5 x target share + 0.7 x air yards share), `rz_targets`
+    (inside the 20), `carries`, `rush_share` (of the team's carries), `rz_carries`, `gl_carries`
+    (inside the 5), `scrambles`, `qb_epa_per_dropback` (only with 5+ dropbacks).
+  - Next Gen Stats, averaged over the weeks he cleared NGS's minimum (about 5 targets, 10 carries or
+    15 attempts), so null for most part-timers: `separation` (yards at the catch point), `yac_oe`
+    (yards after catch over expected), `ryoe_per_att` (rush yards over expected per carry),
+    `time_to_throw` (seconds), `cpoe` (completion % over expected).
+  - Defense: `def_snap_pct`, `tackles` (solo + assists), `solo_tackles`, `tackle_share` (of his
+    team's tackles), `sacks`, `qb_hits`, `tfl`, `pass_def`, `base_share`, `nickel_share`.
+  - His team's offense in his games: `team_plays_pg`, `team_proe` (pass rate over expected; +0.05
+    means 5 points more passing than the situations predict).
+  - Plus `name`, `pos` and `team` (Sleeper codes).
+- **Null means not applicable or not available**, never zero: a defender has no `targets`, and a
+  backup has no NGS numbers. Base and nickel share are null when participation data lags. `meta["notes"]` says why.
 - **A player missing from the file** has no usage to report: kickers aren't covered, players with
   no games this season (injured, PUP) have no rows, and a few depth players and rookies aren't
   matched yet. Say which, if you can tell from Sleeper's `injury_status`, rather than guessing.
