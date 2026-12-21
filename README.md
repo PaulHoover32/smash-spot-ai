@@ -39,6 +39,10 @@ just one number.
 - **Role alerts:** snap-share jumps and drops on your roster, and every-down risers on waivers.
 - **Stats history:** any defender's seasons, game logs and career totals since 2015.
 
+These also work for a league that's on Fleaflicker now: give Claude your Fleaflicker league link.
+Free agents come from Fleaflicker's own free-agent list for your league, and players who need a
+waiver claim are marked. A league that moved from Fleaflicker to Sleeper is read from Sleeper.
+
 ### Player usage for every position
 Needs the connector. Updated weekly from public NFL data, for any player by name or by NFL team.
 - **Receivers and tight ends:** snap share, targets, target share, air yards, aDOT, WOPR, red-zone
@@ -63,7 +67,8 @@ On claude.ai in a browser (it then works in the Claude desktop and mobile apps t
 
    > Show my Sleeper league's all-play standings and luck. My Sleeper username (or league ID) is ___.
 
-Your league ID is the long number in your league's URL: `sleeper.com/leagues/<league_id>`.
+Your league ID is the long number in your league's URL: `sleeper.com/leagues/<league_id>`. For a
+league on Fleaflicker, paste its link instead: `fleaflicker.com/nfl/leagues/<league_id>`.
 
 If you added an earlier version as an uploaded zip, or installed it under its old name
 (sleeper-league), remove that one first so the two don't compete.
@@ -102,7 +107,7 @@ Usage:
 
 - Your league data is fetched when you ask and isn't stored anywhere. A history file is only
   saved if you download it.
-- League history needs a public Fleaflicker league.
+- League history, and IDP projections for a league on Fleaflicker, need a public Fleaflicker league.
 - Projections are statistical estimates with a floor and ceiling, not a guarantee, and not betting
   advice.
 - Projections cover IDP slots (DL, LB, DB). Usage numbers cover every position.

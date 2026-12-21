@@ -193,8 +193,11 @@ username.
 
 **Which platform is live.** A league's primary platform is the one its latest season is on. Current
 standings and what-ifs use that platform only. For a league that moved to Sleeper, Fleaflicker is
-history: never read its free agents or current rosters. A Fleaflicker league whose latest season is
-this one isn't supported for live analysis yet; say so and offer its history.
+history: never read its free agents or current rosters. For a Fleaflicker league whose latest season
+is this one, `ff.fetch_season("<id>", <this season>)` reads the season so far (teams, totals, every
+game) and `ff.to_sleeper(...)` gives the shapes for standings and what-ifs, as for a past season. For
+its IDP start/sit, free agents and matchups, use the connector tools with the Fleaflicker league link:
+they read Fleaflicker's own free-agent list.
 
 **Steps.**
 

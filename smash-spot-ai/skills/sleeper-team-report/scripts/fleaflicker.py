@@ -13,7 +13,9 @@ A "season record" is the platform-neutral dict both fleaflicker.py and history.p
  "games": [{"week", "weeks", "home", "away", "home_points", "away_points", "final",
             "playoffs", "consolation", "championship"}]}
 
-Only public endpoints, no key. Reads past seasons and rostered players only: never free agents.
+Only public endpoints, no key. Reads seasons and rostered players only: never free agents. For a
+league whose latest season is on Fleaflicker, `fetch_season(id, <current season>)` is also the
+current-season reader (standings, all-play, what-ifs so far).
 Standard library only.
 """
 
@@ -78,9 +80,18 @@ def _value(x: dict | None, *path: str) -> float:
 
 def true_season(scoreboard: dict) -> int | None:
     """The season a scoreboard really describes. Fleaflicker answers any requested year, and for a
-    year the league didn't play it serves its latest real season, so only this says which one."""
+    year the league didn't play it serves its latest real season, so only this says which one.
+    A past season carries its year (`low.season`); the current season leaves it out, so its year
+    comes from the week's start date (September to December, or January and February of the
+    next year)."""
     low = (scoreboard.get("schedulePeriod") or {}).get("low") or {}
-    return low.get("season")
+    if low.get("season"):
+        return int(low["season"])
+    start = low.get("startEpochMilli")
+    if not start:
+        return None
+    t = time.gmtime(int(start) / 1000)
+    return t.tm_year - 1 if t.tm_mon <= 2 else t.tm_year
 
 
 def season_exists(league_id: str, season: int) -> bool:
