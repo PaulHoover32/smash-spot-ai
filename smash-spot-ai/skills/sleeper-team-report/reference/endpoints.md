@@ -11,7 +11,8 @@ clients to stay under 1,000 calls a minute.
 | `/league/<league_id>/rosters` | `roster_id`, `owner_id`, `players`, `starters`, `settings` (season totals) | ~20 KB | `fpts_decimal` is hundredths: 1580 + 55 = 1580.55 |
 | `/league/<league_id>/matchups/<week>` | One entry per roster: `points`, `matchup_id`, `starters`, `starters_points`, `players_points` | ~10-30 KB | `matchup_id` is null for a bye; `custom_points` is a commissioner override (null if none) |
 | `/league/<league_id>/transactions/<week>` | Trades, waivers and free agent moves that week | varies | `adds` / `drops` map player ID to roster ID |
-| `/league/<league_id>/winners_bracket` | Playoff bracket | small | Playoffs are outside v1 records |
+| `/league/<league_id>/winners_bracket` | Playoff bracket: `r` (round), `m`, `t1`, `t2`, `w`, `l`, `p` (placement: 1 = final) | small | Used by `history.py` for playoffs and champions; records stay regular season |
+| `/league/<league_id>/losers_bracket` | Consolation bracket, same shape | small | Consolation games only |
 | `/user/<username>` | `user_id` | tiny | |
 | `/user/<user_id>/leagues/nfl/<season>` | That user's leagues | small | |
 | `/players/nfl` | Every NFL player keyed by player ID | ~5 MB | Fetch at most once a session and cache it |

@@ -1,6 +1,6 @@
 ---
 name: sleeper-team-report
-description: Analyze a Sleeper fantasy football league - standings, all-play records, luck, power rankings, weekly finishes, player points per start, lineup what-ifs, and player usage (snap share, targets, air yards, red-zone looks, Next Gen Stats, tackle share, pass rush, base/nickel roles). Use when the user gives a Sleeper league ID or username, or asks how their Sleeper league, team or players are really doing.
+description: Analyze a Sleeper fantasy football league - standings, all-play records, luck, power rankings, weekly finishes, player points per start, lineup what-ifs, and player usage (snap share, targets, air yards, red-zone looks, Next Gen Stats, tackle share, pass rush, base/nickel roles). Also all-time league history across Sleeper and Fleaflicker (a league that moved sites): all-time standings, head-to-head, champions, records and player history. Use when the user gives a Sleeper league ID or username or a Fleaflicker league link, or asks how their league, team or players are really doing, now or all-time.
 ---
 
 # Sleeper league analysis
@@ -40,13 +40,17 @@ Try these in order:
 
 ### When a fetch fails
 
-The helpers raise `sl.SleeperError`; its `code` says what happened and its message names the host.
+The helpers raise `sl.LeagueError` (also catchable as `sl.SleeperError`); its `code` says what
+happened and its message names the host.
 
 | `code` | Means | Do |
 |---|---|---|
 | `SLEEPER_BLOCKED` | Code can't reach the host (domain not allowed, or offline) | Use the web fetch path. Tell the user once, at the end, that allowing the domain makes it faster |
 | `SLEEPER_NOT_FOUND` | No such league or user | Ask the user to check the league ID or username. Don't guess another |
 | `SLEEPER_UNAVAILABLE` | Sleeper is down, slow or rate-limiting | Retry once after a few seconds, then say Sleeper isn't answering |
+| `FLEAFLICKER_BLOCKED` | Code can't reach `www.fleaflicker.com` | Tell the user to allow `www.fleaflicker.com` (Settings > Capabilities) and start a new chat. Team-level history can use web fetch meanwhile; player history needs code |
+| `FLEAFLICKER_NOT_FOUND` | No such league or season, or a private league | Ask the user to check the link and that the league is public. A short number may be a Sleeper username instead: try that once |
+| `FLEAFLICKER_UNAVAILABLE` | Fleaflicker is down or answered the wrong week, after the reader's own retry | Don't retry again. Say Fleaflicker isn't answering and offer the seasons you already have |
 
 ### The Smash Spot AI connector
 
@@ -70,6 +74,8 @@ You can fetch any other Sleeper endpoint yourself (transactions, players, drafts
   stat corrections). Mention them only if the user asks about point totals. On the web-fetch path,
   re-fetch once on a note too; a gap that repeats identically is Sleeper's.
 - **Regular season only** for records and luck. `sl.season_window()` stops before the playoffs.
+- **Commissioner overrides count.** A matchup's `custom_points`, when set, is the official score;
+  the helpers use it, as Sleeper does.
 - **Never pull the all-player projections feed** (`/projections/nfl/...` with no position
   filter). It's about 5 MB a week.
 - **Use team names** (`sl.team_names()`), never raw roster or user IDs, in what you show.
@@ -168,6 +174,86 @@ m["players"]["<player_id>"]["target_share_l4"]
 - **If neither way works,** answer from Sleeper's data and say the usage numbers weren't
   available, with the connector step above.
 
+## League history across platforms
+
+For "all-time" questions, and for a league that started on Fleaflicker and moved to Sleeper. Load
+`scripts/history.py` the same way as `sleeper.py`; it imports `sleeper.py` and `fleaflicker.py`
+itself. Endpoints and quirks: `reference/fleaflicker.md`.
+
+```python
+import history as h
+
+kind, ident = h.detect_platform("<what the user pasted>")
+```
+
+`detect_platform` reads a link, ID or name: a `fleaflicker.com` link or an ID of 14 digits or fewer
+is Fleaflicker, 15 or more digits or a sleeper link is Sleeper, anything else is a Sleeper
+username. Say which you assumed. If a short ID isn't found on Fleaflicker, try it once as a Sleeper
+username.
+
+**Which platform is live.** A league's primary platform is the one its latest season is on. Current
+standings and what-ifs use that platform only. For a league that moved to Sleeper, Fleaflicker is
+history: never read its free agents or current rosters. A Fleaflicker league whose latest season is
+this one isn't supported for live analysis yet; say so and offer its history.
+
+**Steps.**
+
+1. **Seasons.** `h.league_chain("<sleeper id>")` lists every Sleeper season, oldest first. Nothing
+   links the two sites, so ask for the Fleaflicker league link. Then
+   `h.discover_fleaflicker_seasons("<fleaflicker id>", before=<first Sleeper season>)` checks earlier
+   years one call each (it skips a missing year and stops after three in a row).
+2. **Confirm.** Show the seasons found on each site and any gaps, and ask the user to confirm the
+   first season before computing anything all-time.
+3. **Fetch.** `h.sleeper_season(league)` for each Sleeper season and `h.ff.fetch_season(id, year)` for
+   each Fleaflicker one (about 18 calls a season). Add each with `h.add_season(archive, s)` to
+   `archive = h.new_archive()`. If a year exists on both sites, `add_season` raises: show both
+   records and ask which counts, then `h.drop_season` the other. Nothing is double-counted.
+4. **Check.** `h.verify_season(s)` on every season, Fleaflicker included: it compares the games with
+   the site's own standings. Same rule as `sl.verify()`: no records until `problems` is empty.
+5. **Managers.** `h.propose_managers(archive["seasons"])` groups owners into people: the same owner ID
+   on one site, then the same display name, then the same team name across sites. Show the proposed
+   groups (with names and teams), let the user fix them, set `confirmed` to True, and store them in
+   `archive["managers"]`. A team that changed hands splits by season. Co-owned teams count for
+   their first owner; say so if `co_owned` isn't empty.
+6. **Answer.** `h.all_time(archive)`, `h.head_to_head(archive)`, `h.champions(archive)` and
+   `h.records(archive)` do the exact math. Show gap years as gaps, never skip them.
+7. **Keep it.** `h.save_archive(archive, "league-archive.json")` in the sandbox, and offer the file
+   for download. Next time, `h.load_archive(path, league_ids=[...every league ID in this history])`
+   (an archive from another league is an error, not a merge), then fetch only what's missing: the
+   current Sleeper season and box scores not yet fetched. Finished seasons never change.
+
+**How the all-time math works** (say this when it matters):
+
+- Records, points, all-play and luck are regular season only. Playoff games count in head-to-head
+  (shown separately) and decide champions. Consolation and placement games (third place and so on)
+  are left out of everything but finishes.
+- All-play % comes from the summed all-play counts, so a season with more teams weighs more. Luck
+  is the sum of each season's wins minus all-play expected wins.
+- The champion is the winner of the championship game: Fleaflicker's flag, Sleeper's bracket game
+  with `p=1`. A Sleeper two-week round counts both weeks' points.
+
+**Player history** (best picks, a manager's all-time top scorers, points per start across the
+move). Lineups are rostered players only, from box scores. Fetch them only for the seasons the
+question needs, and tell the user before fetching more than two Fleaflicker seasons (about 80 calls
+each).
+
+```python
+s["lineups"] = h.ff.fetch_lineups(fid, s)  # Fleaflicker; Sleeper seasons have them already
+report = h.match_players(s["lineups"], sl.load_ids(), h.ff.fetch_sportradar_ids(fid, s["season"]))
+rows = h.expand_lineups(s["lineups"])  # week, team_id, sleeper_id, name, pos, slot, starter, points
+```
+
+`match_players` maps Fleaflicker players to Sleeper IDs: Sportradar ID from that season's rosters
+first, then name and position, with the NFL team only breaking ties. Team defenses match by team
+code. It lists `unmatched` and `ambiguous` players; resolve those with the user rather than
+guessing, and give the match rate if it's under 95%. `sl.load_ids()` needs
+`obqrytnnrjikpunnpbvf.supabase.co` allowed, like `load_metrics()`. BN, IR and TAXI rows aren't
+starts.
+
+**Without code access**, web fetch can give team-level history (standings and scores from the
+endpoints in `reference/fleaflicker.md`), with `verify_season` run on the rebuilt records. Player
+history needs code: say so.
+
 ## Example approaches (adapt freely)
 
 - **"How is my league really doing?"** Fetch, run `verify` then `standings`, and show a table:
@@ -185,6 +271,8 @@ m["players"]["<player_id>"]["target_share_l4"]
   with a jump in share is a role change.
 - **"Is my RB losing work?"** Compare `rush_share_l4` and `gl_carries_l4` with the season. Fewer
   goal-line carries hurts touchdowns before it shows in total carries.
+- **"Who's the best manager of all time?"** Follow the history steps, then show `all_time` sorted
+  by winning %, with titles from `champions` and all-play % beside it.
 - **"Which of my defenders is safest?"** Rank by `def_snap_pct_l4` and `tackle_share_l4`: an
   every-down LB with a high tackle share has the steadiest floor in tackle-heavy scoring.
 

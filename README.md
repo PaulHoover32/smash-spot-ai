@@ -1,8 +1,9 @@
 # Smash Spot AI: Sleeper league plugin for Claude
 
 Ask Claude how your Sleeper fantasy league is really doing, and who to start. Smash Spot AI reads
-your league live from Sleeper and adds two things Sleeper doesn't give you: IDP (defensive player)
-projections scored in your league's own settings, and weekly usage numbers for every player.
+your league live from Sleeper and adds what Sleeper doesn't give you: IDP (defensive player)
+projections scored in your league's own settings, weekly usage numbers for every player, and
+all-time history for a league that started on Fleaflicker.
 
 ## What it does
 
@@ -14,6 +15,16 @@ Works as soon as the plugin is installed, with no connector needed.
 - **Weekly finishes:** where each team ranked every week.
 - **Player points per start** and **lineup what-ifs:** what your score would have been with a
   different lineup in a given week.
+
+### League history across Sleeper and Fleaflicker
+Works without the connector. For a league that moved from Fleaflicker to Sleeper, Claude joins
+every season from both sites.
+- **All-time standings:** regular-season record, points, all-play and luck by manager, across sites.
+- **Head-to-head, champions and records:** every rivalry (regular season and playoffs apart),
+  every title, the highest scores and biggest blowouts.
+- **Player history:** a manager's best players and points per start, from old box scores.
+- Claude asks you to confirm which Fleaflicker and Sleeper accounts are the same person, and offers
+  a file to keep so later questions only fetch new weeks.
 
 ### IDP projections in your league's scoring
 Needs the connector (install step 3). Every defender's week is simulated 2,000 times and each game
@@ -61,7 +72,8 @@ If you added an earlier version as an uploaded zip, or installed it under its ol
 
 Claude reads your league from Sleeper's public API. If it says Sleeper is blocked, it falls back to
 a slower web fetch and still answers. To let it fetch directly, allow `api.sleeper.app` in
-**Settings > Capabilities** (allowed domains), then start a new chat.
+**Settings > Capabilities** (allowed domains), then start a new chat. For league history, also
+allow `www.fleaflicker.com` (and `obqrytnnrjikpunnpbvf.supabase.co` for player history).
 
 ## Things to ask
 
@@ -69,6 +81,11 @@ League:
 - "Who's been the unluckiest team this season? Show the all-play table."
 - "Power rank my league and tell me who's a fraud."
 - "What if I'd started my bench RB in week 9?"
+
+History (paste your Fleaflicker league link too):
+- "Our league started on Fleaflicker. Show the all-time standings across both sites."
+- "Who has the best head-to-head record against me, all-time?"
+- "List every champion and the biggest blowout ever."
 
 IDP:
 - "Who should I start at DL this week?"
@@ -83,7 +100,9 @@ Usage:
 
 ## Good to know
 
-- Your league data is fetched when you ask and isn't stored anywhere.
+- Your league data is fetched when you ask and isn't stored anywhere. A history file is only
+  saved if you download it.
+- League history needs a public Fleaflicker league.
 - Projections are statistical estimates with a floor and ceiling, not a guarantee, and not betting
   advice.
 - Projections cover IDP slots (DL, LB, DB). Usage numbers cover every position.

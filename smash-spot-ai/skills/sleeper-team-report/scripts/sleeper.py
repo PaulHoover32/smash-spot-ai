@@ -27,54 +27,71 @@ from pathlib import Path
 
 API = "https://api.sleeper.app/v1"
 
-# Error codes on SleeperError.code. What to do about each is in SKILL.md.
+# Error codes on LeagueError.code (SleeperError is the same class). What to do about each is in SKILL.md.
 BLOCKED = "SLEEPER_BLOCKED"  # code can't reach the host: domain not allowed, or offline
 NOT_FOUND = "SLEEPER_NOT_FOUND"  # no such league or user (404, or an empty answer)
 UNAVAILABLE = "SLEEPER_UNAVAILABLE"  # the host is down, slow or rate-limiting
 
 
-class SleeperError(Exception):
-    """A fetch failed. `code` is BLOCKED, NOT_FOUND or UNAVAILABLE; the message says what to do."""
+class LeagueError(Exception):
+    """A fetch failed. `code` is one of the platform's codes (BLOCKED, NOT_FOUND, UNAVAILABLE here,
+    FLEAFLICKER_* in fleaflicker.py); the message says what to do."""
 
     def __init__(self, code: str, message: str):
         super().__init__(f"{code}: {message}")
         self.code = code
 
 
+SleeperError = LeagueError  # the old name; both catch every platform's errors
+
+# What _fetch_json raises for each platform: error codes, the not-found hint, and the code for other
+# 4xx answers (Sleeper: treated as blocked; Fleaflicker answers a bad or private league with 400).
+SLEEPER = {
+    "blocked": BLOCKED,
+    "not_found": NOT_FOUND,
+    "unavailable": UNAVAILABLE,
+    "hint": "Check the username or league ID.",
+    "other_4xx": BLOCKED,
+    "agent": "sleeper-team-report-skill",
+}
+
+
 # ---------------------------------------------------------------- data access
 
 
-def _fetch_json(url: str, nonempty: bool = False) -> object:
-    """GET a JSON URL. Raises SleeperError instead of urllib's errors. `nonempty`: an empty list
-    means "not found" (users and rosters of a real league are never empty)."""
+def _fetch_json(url: str, nonempty: bool = False, platform: dict | None = None) -> object:
+    """GET a JSON URL. Raises LeagueError instead of urllib's errors, with `platform`'s codes
+    (default SLEEPER). `nonempty`: an empty list means "not found" (users and rosters of a real
+    league are never empty)."""
+    pf = platform or SLEEPER
     parts = urllib.parse.urlsplit(url)
     host, path = parts.hostname, parts.path
     blocked = (
         f"code couldn't reach {host} (blocked or offline). The user can allow {host} in Settings > "
         "Capabilities, or use the web fetch path."
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "sleeper-team-report-skill"})
+    req = urllib.request.Request(url, headers={"User-Agent": pf["agent"]})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = json.load(resp)
     except urllib.error.HTTPError as e:  # before URLError: HTTPError is a URLError
         if e.code == 404:
-            raise SleeperError(
-                NOT_FOUND, f"{host} has nothing at {path}. Check the username or league ID."
-            ) from e
+            raise LeagueError(pf["not_found"], f"{host} has nothing at {path}. {pf['hint']}") from e
         if e.code == 429 or e.code >= 500:
-            raise SleeperError(UNAVAILABLE, f"{host} answered {e.code}. Try again in a minute.") from e
-        raise SleeperError(BLOCKED, f"{blocked} (HTTP {e.code})") from e
+            raise LeagueError(pf["unavailable"], f"{host} answered {e.code}. Try again in a minute.") from e
+        if e.code != 403 and pf["other_4xx"] != pf["blocked"]:
+            raise LeagueError(pf["other_4xx"], f"{host} answered {e.code} for {path}. {pf['hint']}") from e
+        raise LeagueError(pf["blocked"], f"{blocked} (HTTP {e.code})") from e
     except (TimeoutError, socket.timeout) as e:
-        raise SleeperError(UNAVAILABLE, f"{host} timed out. Try again in a minute.") from e
+        raise LeagueError(pf["unavailable"], f"{host} timed out. Try again in a minute.") from e
     except urllib.error.URLError as e:
         if isinstance(e.reason, (TimeoutError, socket.timeout)):
-            raise SleeperError(UNAVAILABLE, f"{host} timed out. Try again in a minute.") from e
-        raise SleeperError(BLOCKED, f"{blocked} ({e.reason})") from e
+            raise LeagueError(pf["unavailable"], f"{host} timed out. Try again in a minute.") from e
+        raise LeagueError(pf["blocked"], f"{blocked} ({e.reason})") from e
     except (OSError, ValueError) as e:  # connection reset, or a proxy page that isn't JSON
-        raise SleeperError(BLOCKED, f"{blocked} ({type(e).__name__})") from e
+        raise LeagueError(pf["blocked"], f"{blocked} ({type(e).__name__})") from e
     if data is None or (nonempty and data == []):
-        raise SleeperError(NOT_FOUND, f"{host} returned nothing for {path}. Check the username or league ID.")
+        raise LeagueError(pf["not_found"], f"{host} returned nothing for {path}. {pf['hint']}")
     return data
 
 
@@ -132,7 +149,7 @@ def fetch_league(league_id: str, weeks: list[int] | None = None, cache_dir: str 
 
 def user_leagues(username: str, season: int | str) -> list[dict]:
     """A Sleeper user's NFL leagues for `season`: [{"league_id", "name", "total_rosters", "status"}].
-    Raises SleeperError NOT_FOUND for an unknown username."""
+    Raises LeagueError NOT_FOUND for an unknown username."""
     user = _get(f"/user/{username.strip()}", None)
     leagues = _get(f"/user/{user['user_id']}/leagues/nfl/{season}", None)
     keys = ("league_id", "name", "total_rosters", "status")
@@ -184,11 +201,25 @@ def load_metrics(teams: list[str] | None = None) -> dict:
     return out
 
 
+def load_ids() -> dict:
+    """Sleeper player IDs for every fantasy position, current and retired (~720 KB):
+    {"meta": {...}, "players": {sleeper_id: {"sportradar_id", "name", "pos", "team"}}}. `pos` is
+    Sleeper's fantasy position (QB, RB, WR, TE, K, DEF, DL, LB, DB); `team` is today's team. Team
+    defenses (DEF) are keyed by team code. Used to match Fleaflicker players in league history."""
+    return metrics_table(_fetch_json(f"{METRICS_URL}/ids.json"))
+
+
 # ---------------------------------------------------------------- calculation
 
 
 def _scored(entries: list[dict]) -> list[dict]:
-    return [e for e in entries if e.get("points") is not None]
+    """Entries that have a score. A commissioner's override (`custom_points`) is the official
+    score when set, so it replaces `points` in the copies returned."""
+    return [
+        {**e, "points": e["custom_points"]} if e.get("custom_points") is not None else e
+        for e in entries
+        if e.get("points") is not None or e.get("custom_points") is not None
+    ]
 
 
 def all_play(matchups_by_week: dict) -> dict[int, dict[int, tuple[int, int, int]]]:
