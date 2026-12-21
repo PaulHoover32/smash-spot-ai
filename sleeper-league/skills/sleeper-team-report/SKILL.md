@@ -1,6 +1,6 @@
 ---
 name: sleeper-team-report
-description: Analyze a Sleeper fantasy football league - standings, all-play records, luck, power rankings, weekly finishes, player points per start, lineup what-ifs. Use when the user gives a Sleeper league ID or username, or asks how their Sleeper league or team is really doing.
+description: Analyze a Sleeper fantasy football league - standings, all-play records, luck, power rankings, weekly finishes, player points per start, lineup what-ifs, and player usage (snap share, targets, carries, pass rush, base/nickel roles). Use when the user gives a Sleeper league ID or username, or asks how their Sleeper league, team or players are really doing.
 ---
 
 # Sleeper league analysis
@@ -12,8 +12,8 @@ present it in whatever form reads best.
 
 ## Getting the data
 
-You need a league ID. If the user gives a username instead, look up their leagues
-(`/user/<username>`, then `/user/<user_id>/leagues/nfl/<season>`) and ask which one.
+You need a league ID. If the user gives a username instead, `sl.user_leagues(username, season)`
+lists their leagues; ask which one if there's more than one.
 
 Try these in order:
 
@@ -29,15 +29,33 @@ Try these in order:
    ```
 
    This works once the user has allowed `api.sleeper.app` (Settings > Capabilities > allowed
-   domains), plus `obqrytnnrjikpunnpbvf.supabase.co` for the player metrics file. The change can
-   take a new chat, or a retry, to apply. If a request is blocked, say so and give the user that
-   step.
+   domains). The change can take a new chat, or a retry, to apply. If it's blocked, go to step 2
+   without fuss and mention the setting once, at the end of your answer.
 2. **Web fetch, exact quotes.** If code can't reach Sleeper, web fetch each URL in
    `reference/endpoints.md`. Ask the fetch for exact values per roster, for example: "List every
    entry's roster_id, matchup_id and points exactly as written in the JSON." Rebuild Sleeper's JSON
    shapes as Python dicts and pass them to the same helpers. The fetch returns a summary written by
    another model, so `verify()` is required on this path.
 3. **Neither works:** tell the user what failed and how to allow `api.sleeper.app`. Don't estimate.
+
+### When a fetch fails
+
+The helpers raise `sl.SleeperError`; its `code` says what happened and its message names the host.
+
+| `code` | Means | Do |
+|---|---|---|
+| `SLEEPER_BLOCKED` | Code can't reach the host (domain not allowed, or offline) | Use the web fetch path. Tell the user once, at the end, that allowing the domain makes it faster |
+| `SLEEPER_NOT_FOUND` | No such league or user | Ask the user to check the league ID or username. Don't guess another |
+| `SLEEPER_UNAVAILABLE` | Sleeper is down, slow or rate-limiting | Retry once after a few seconds, then say Sleeper isn't answering |
+
+### The AI-IDP connector
+
+This plugin includes the AI-IDP connector: IDP projections (`start_sit`, `compare_players`,
+`free_agents`, `idp_matchup`, `role_alerts`, `player_stats`) and player usage (`player_usage`).
+If the user asks for any of that and those tools aren't available, the connector isn't set up
+yet. Tell them: open Customize > Plugins > Sleeper league, click **Connect** next to ai-idp,
+then **Finish setup**, and start a new chat. Answer what you can from Sleeper meanwhile. Don't
+suggest adding it as a separate custom connector.
 
 You can fetch any other Sleeper endpoint yourself (transactions, players, drafts); see
 `reference/endpoints.md`.
@@ -95,10 +113,15 @@ Definitions:
 
 ## Player usage metrics
 
-`sl.load_metrics()` returns the weekly usage file from the AI-IDP model pipeline: public NFL data
-(nflverse) for every player with a Sleeper ID, keyed by the same player IDs as `players`,
-`starters` and `players_points`. Pass `teams=["LAR", "SEA"]` to fetch only those NFL teams' small
-files (about 7 KB each) instead of the full file (about 200 KB).
+Weekly usage from the AI-IDP model pipeline: public NFL data (nflverse) for every player with a
+Sleeper ID, keyed by the same player IDs as `players`, `starters` and `players_points`. Two ways
+to get it, same columns either way:
+
+- **The connector's `player_usage` tool** (preferred): pass Sleeper player IDs (up to 60) or NFL
+  teams (up to 4). It needs no domain setting. Copy the numbers you need into your code.
+- **`sl.load_metrics()`** in code, if the connector isn't set up: works only when the user has
+  allowed `obqrytnnrjikpunnpbvf.supabase.co`. Pass `teams=["LAR", "SEA"]` to fetch only those NFL
+  teams' small files (about 7 KB each) instead of the full file (about 200 KB).
 
 ```python
 m = sl.load_metrics()
@@ -120,8 +143,8 @@ m["players"]["<player_id>"]["target_share_l4"]
   points says opportunity is growing, and a snap share drop explains a bad week. These are past
   usage, not projections. League-scored IDP projections come from the AI-IDP connector, if it's
   connected.
-- **If the file can't be reached,** answer from Sleeper's data and say the usage numbers weren't
-  available.
+- **If neither way works,** answer from Sleeper's data and say the usage numbers weren't
+  available, with the connector step above.
 
 ## Example approaches (adapt freely)
 

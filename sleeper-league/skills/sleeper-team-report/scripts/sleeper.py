@@ -17,25 +17,74 @@ Run `python3 sleeper.py <league_id>` for a quick standings table.
 from __future__ import annotations
 
 import json
+import socket
 import statistics
 import sys
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 API = "https://api.sleeper.app/v1"
 
+# Error codes on SleeperError.code. What to do about each is in SKILL.md.
+BLOCKED = "SLEEPER_BLOCKED"  # code can't reach the host: domain not allowed, or offline
+NOT_FOUND = "SLEEPER_NOT_FOUND"  # no such league or user (404, or an empty answer)
+UNAVAILABLE = "SLEEPER_UNAVAILABLE"  # the host is down, slow or rate-limiting
+
+
+class SleeperError(Exception):
+    """A fetch failed. `code` is BLOCKED, NOT_FOUND or UNAVAILABLE; the message says what to do."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(f"{code}: {message}")
+        self.code = code
+
 
 # ---------------------------------------------------------------- data access
 
 
-def _get(path: str, cache_dir: Path | None) -> object:
-    """GET one Sleeper endpoint, reading or writing an optional cache file."""
+def _fetch_json(url: str, nonempty: bool = False) -> object:
+    """GET a JSON URL. Raises SleeperError instead of urllib's errors. `nonempty`: an empty list
+    means "not found" (users and rosters of a real league are never empty)."""
+    parts = urllib.parse.urlsplit(url)
+    host, path = parts.hostname, parts.path
+    blocked = (
+        f"code couldn't reach {host} (blocked or offline). The user can allow {host} in Settings > "
+        "Capabilities, or use the web fetch path."
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "sleeper-team-report-skill"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as e:  # before URLError: HTTPError is a URLError
+        if e.code == 404:
+            raise SleeperError(
+                NOT_FOUND, f"{host} has nothing at {path}. Check the username or league ID."
+            ) from e
+        if e.code == 429 or e.code >= 500:
+            raise SleeperError(UNAVAILABLE, f"{host} answered {e.code}. Try again in a minute.") from e
+        raise SleeperError(BLOCKED, f"{blocked} (HTTP {e.code})") from e
+    except (TimeoutError, socket.timeout) as e:
+        raise SleeperError(UNAVAILABLE, f"{host} timed out. Try again in a minute.") from e
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, (TimeoutError, socket.timeout)):
+            raise SleeperError(UNAVAILABLE, f"{host} timed out. Try again in a minute.") from e
+        raise SleeperError(BLOCKED, f"{blocked} ({e.reason})") from e
+    except (OSError, ValueError) as e:  # connection reset, or a proxy page that isn't JSON
+        raise SleeperError(BLOCKED, f"{blocked} ({type(e).__name__})") from e
+    if data is None or (nonempty and data == []):
+        raise SleeperError(NOT_FOUND, f"{host} returned nothing for {path}. Check the username or league ID.")
+    return data
+
+
+def _get(path: str, cache_dir: Path | None, nonempty: bool = False) -> object:
+    """GET one Sleeper endpoint, reading or writing an optional cache file. Errors are raised
+    before anything is written, so a bad answer is never cached."""
     cache = cache_dir / (path.strip("/").replace("/", "_") + ".json") if cache_dir else None
     if cache and cache.exists():
         return json.loads(cache.read_text())
-    req = urllib.request.Request(API + path, headers={"User-Agent": "sleeper-team-report-skill"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        data = json.load(resp)
+    data = _fetch_json(API + path, nonempty)
     if cache:
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(data))
@@ -74,11 +123,20 @@ def fetch_league(league_id: str, weeks: list[int] | None = None, cache_dir: str 
     matchups = {w: _get(f"/league/{league_id}/matchups/{w}", cache if w in window else None) for w in weeks}
     return {
         "league": league,
-        "users": _get(f"/league/{league_id}/users", None),
-        "rosters": _get(f"/league/{league_id}/rosters", None),
+        "users": _get(f"/league/{league_id}/users", None, nonempty=True),
+        "rosters": _get(f"/league/{league_id}/rosters", None, nonempty=True),
         "weeks": weeks,
         "matchups": matchups,
     }
+
+
+def user_leagues(username: str, season: int | str) -> list[dict]:
+    """A Sleeper user's NFL leagues for `season`: [{"league_id", "name", "total_rosters", "status"}].
+    Raises SleeperError NOT_FOUND for an unknown username."""
+    user = _get(f"/user/{username.strip()}", None)
+    leagues = _get(f"/user/{user['user_id']}/leagues/nfl/{season}", None)
+    keys = ("league_id", "name", "total_rosters", "status")
+    return [{k: lg.get(k) for k in keys} for lg in leagues]
 
 
 def team_names(users: list[dict], rosters: list[dict]) -> dict[int, str]:
@@ -102,7 +160,7 @@ def metrics_table(doc: dict) -> dict:
     bad = [sid for sid, vals in doc["rows"].items() if len(vals) != len(cols)]
     if bad:
         raise ValueError(f"metrics rows don't match the {len(cols)} columns: {bad[:5]}")
-    return {"meta": doc["meta"], "players": {sid: dict(zip(cols, vals)) for sid, vals in doc["rows"].items()}}  # noqa: B905
+    return {"meta": doc["meta"], "players": {sid: dict(zip(cols, vals)) for sid, vals in doc["rows"].items()}}
 
 
 def load_metrics(teams: list[str] | None = None) -> dict:
@@ -113,11 +171,7 @@ def load_metrics(teams: list[str] | None = None) -> dict:
     """
 
     def get(rel: str) -> dict:
-        req = urllib.request.Request(
-            f"{METRICS_URL}/{rel}", headers={"User-Agent": "sleeper-team-report-skill"}
-        )
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            return json.load(resp)
+        return _fetch_json(f"{METRICS_URL}/{rel}")
 
     if not teams:
         return metrics_table(get("latest.json"))
