@@ -1,12 +1,47 @@
 # Smash Spot AI: Sleeper league plugin for Claude
 
-Ask Claude how your Sleeper fantasy league is really doing: all-play standings, luck, power
-rankings, weekly finishes, lineup what-ifs, player usage (snaps, targets, pass rush, base and
-nickel roles) and IDP start/sit projections in your league's own scoring.
+Ask Claude how your Sleeper fantasy league is really doing, and who to start. Smash Spot AI reads
+your league live from Sleeper and adds two things Sleeper doesn't give you: IDP (defensive player)
+projections scored in your league's own settings, and weekly usage numbers for every player.
+
+## What it does
+
+### League standings and luck
+Works as soon as the plugin is installed, with no connector needed.
+- **All-play standings:** each team's record if it played every other team every week, so you can
+  see who's good and who's been lucky.
+- **Luck and power rankings:** actual wins against all-play wins, and points for and against.
+- **Weekly finishes:** where each team ranked every week.
+- **Player points per start** and **lineup what-ifs:** what your score would have been with a
+  different lineup in a given week.
+
+### IDP projections in your league's scoring
+Needs the connector (install step 3). Every defender's week is simulated 2,000 times and each game
+is scored in your league's settings, so you get a floor, a ceiling and the odds of a big play, not
+just one number.
+- **Start/sit:** the best IDP lineup for your team this week, with lock times and Questionable
+  players flagged.
+- **Compare players:** up to six defenders side by side.
+- **Free agents:** unrostered IDPs who'd beat someone in your lineup. Check your waivers before
+  claiming.
+- **IDP matchup:** the chance your IDP starters outscore your opponent's this week.
+- **Role alerts:** snap-share jumps and drops on your roster, and every-down risers on waivers.
+- **Stats history:** any defender's seasons, game logs and career totals since 2015.
+
+### Player usage for every position
+Needs the connector. Updated weekly from public NFL data, for any player by name or by NFL team.
+- **Receivers and tight ends:** snap share, targets, target share, air yards, aDOT, WOPR, red-zone
+  targets, separation and yards after catch over expected.
+- **Running backs:** carries, rush share, red-zone and goal-line carries, and rush yards over
+  expected.
+- **Quarterbacks:** EPA per dropback, scrambles, time to throw and completion % over expected.
+- **Defenders:** snap share, tackles, tackle share, sacks, QB hits, tackles for loss, passes
+  defended, and base vs nickel roles.
+- **Team context:** plays per game and pass rate over expected, to spot game script.
 
 ## Install (about 2 minutes)
 
-On claude.ai in a browser (it then works in the Claude apps too):
+On claude.ai in a browser (it then works in the Claude desktop and mobile apps too):
 
 1. Open **Customize > Plugins** (or go to claude.ai/customize/plugins).
 2. Click **Add > Add marketplace**, enter `PaulHoover32/smash-spot-ai`, then add the
@@ -17,8 +52,10 @@ On claude.ai in a browser (it then works in the Claude apps too):
 
    > Show my Sleeper league's all-play standings and luck. My Sleeper username (or league ID) is ___.
 
-If you added an earlier version of this skill as an uploaded zip, remove that one first so the two
-don't compete.
+Your league ID is the long number in your league's URL: `sleeper.com/leagues/<league_id>`.
+
+If you added an earlier version as an uploaded zip, or installed it under its old name
+(sleeper-league), remove that one first so the two don't compete.
 
 ## Optional: faster answers
 
@@ -28,15 +65,28 @@ a slower web fetch and still answers. To let it fetch directly, allow `api.sleep
 
 ## Things to ask
 
+League:
 - "Who's been the unluckiest team this season? Show the all-play table."
-- "Who should I start at DL this week?"
-- "Has my LB's snap share changed over the last 4 games?"
+- "Power rank my league and tell me who's a fraud."
 - "What if I'd started my bench RB in week 9?"
+
+IDP:
+- "Who should I start at DL this week?"
+- "Compare Roquan Smith and Fred Warner for this week in my league."
+- "Any free-agent linebackers better than my LB2?"
+- "What are my odds of winning the IDP matchup this week?"
+
+Usage:
+- "Has my LB's snap share changed over the last 4 games?"
+- "Which receivers on my roster are losing targets?"
+- "Who's getting the goal-line work in Detroit?"
 
 ## Good to know
 
 - Your league data is fetched when you ask and isn't stored anywhere.
-- Projections are statistical estimates with a floor and ceiling, not a guarantee.
+- Projections are statistical estimates with a floor and ceiling, not a guarantee, and not betting
+  advice.
+- Projections cover IDP slots (DL, LB, DB). Usage numbers cover every position.
 - To run the helper script yourself: Python 3.9 or newer, standard library only.
   `python3 smash-spot-ai/skills/sleeper-team-report/scripts/sleeper.py <league_id>`
 
