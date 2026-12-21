@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ai-idp": {
+      "type": "http",
+      "url": "https://ai-idp-eta.vercel.app/api/mcp"
+    }
+  }
+}
