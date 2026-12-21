@@ -150,7 +150,8 @@ def team_names(users: list[dict], rosters: list[dict]) -> dict[int, str]:
     return names
 
 
-# Weekly player usage file from the AI-IDP model pipeline (public NFL data, keyed by Sleeper player ID).
+# Weekly player usage file from the Smash Spot AI model pipeline (public NFL data,
+# keyed by Sleeper player ID).
 METRICS_URL = "https://obqrytnnrjikpunnpbvf.supabase.co/storage/v1/object/public/metrics"
 
 

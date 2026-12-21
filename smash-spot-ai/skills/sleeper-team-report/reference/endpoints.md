@@ -16,7 +16,7 @@ clients to stay under 1,000 calls a minute.
 | `/user/<user_id>/leagues/nfl/<season>` | That user's leagues | small | |
 | `/players/nfl` | Every NFL player keyed by player ID | ~5 MB | Fetch at most once a session and cache it |
 
-## Player metrics file (AI-IDP pipeline, not Sleeper)
+## Player metrics file (Smash Spot AI pipeline, not Sleeper)
 
 Base URL: `https://obqrytnnrjikpunnpbvf.supabase.co/storage/v1/object/public/metrics`. Public,
 read-only, refreshed Tue, Thu and Sat.

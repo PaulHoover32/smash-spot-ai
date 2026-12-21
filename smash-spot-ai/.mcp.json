@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "ai-idp": {
+    "smash-spot-ai": {
       "type": "http",
       "url": "https://ai-idp-eta.vercel.app/api/mcp"
     }

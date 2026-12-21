@@ -48,12 +48,12 @@ The helpers raise `sl.SleeperError`; its `code` says what happened and its messa
 | `SLEEPER_NOT_FOUND` | No such league or user | Ask the user to check the league ID or username. Don't guess another |
 | `SLEEPER_UNAVAILABLE` | Sleeper is down, slow or rate-limiting | Retry once after a few seconds, then say Sleeper isn't answering |
 
-### The AI-IDP connector
+### The Smash Spot AI connector
 
-This plugin includes the AI-IDP connector: IDP projections (`start_sit`, `compare_players`,
+This plugin includes the Smash Spot AI connector: IDP projections (`start_sit`, `compare_players`,
 `free_agents`, `idp_matchup`, `role_alerts`, `player_stats`) and player usage (`player_usage`).
 If the user asks for any of that and those tools aren't available, the connector isn't set up
-yet. Tell them: open Customize > Plugins > Sleeper league, click **Connect** next to ai-idp,
+yet. Tell them: open Customize > Plugins > smash-spot-ai, click **Connect** next to smash-spot-ai,
 then **Finish setup**, and start a new chat. Answer what you can from Sleeper meanwhile. Don't
 suggest adding it as a separate custom connector.
 
@@ -113,7 +113,7 @@ Definitions:
 
 ## Player usage metrics
 
-Weekly usage from the AI-IDP model pipeline: public NFL data (nflverse) for every player with a
+Weekly usage from the Smash Spot AI model pipeline: public NFL data (nflverse) for every player with a
 Sleeper ID, keyed by the same player IDs as `players`, `starters` and `players_points`. Two ways
 to get it, same columns either way:
 
@@ -163,7 +163,7 @@ m["players"]["<player_id>"]["target_share_l4"]
     its pass catchers; a run-heavy one feeds RBs and the other side's tacklers).
 - **Usage is the point.** Pair it with Sleeper's points: a rising `target_share_l4` against flat
   points says opportunity is growing, and a snap share drop explains a bad week. These are past
-  usage, not projections. League-scored IDP projections come from the AI-IDP connector, if it's
+  usage, not projections. League-scored IDP projections come from the Smash Spot AI connector, if it's
   connected.
 - **If neither way works,** answer from Sleeper's data and say the usage numbers weren't
   available, with the connector step above.
@@ -191,5 +191,5 @@ m["players"]["<player_id>"]["target_share_l4"]
 Players: the usage file has a `name` for every player with games this season, so `player_usage`
 names most of a roster. For anyone else (kickers, players with no games yet), map Sleeper player
 IDs with `/players/nfl` (large, about 5 MB: fetch once and cache it), or ask the user. To look a
-player up by name, pass `names` to `player_usage`. If the AI-IDP connector is connected, its tools give IDP projections
+player up by name, pass `names` to `player_usage`. If the Smash Spot AI connector is connected, its tools give IDP projections
 and matchups for defensive players.

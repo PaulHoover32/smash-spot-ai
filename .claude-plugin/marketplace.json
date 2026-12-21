@@ -1,17 +1,17 @@
 {
-  "name": "sleeper-league",
+  "name": "smash-spot-ai",
   "owner": {
     "name": "PaulHoover32",
     "url": "https://github.com/PaulHoover32"
   },
   "metadata": {
-    "description": "Claude plugins for Sleeper fantasy football leagues"
+    "description": "Smash Spot AI: Claude plugins for Sleeper fantasy football leagues"
   },
   "plugins": [
     {
-      "name": "sleeper-league",
-      "source": "./sleeper-league",
-      "description": "All-play standings, luck and player usage for your Sleeper league"
+      "name": "smash-spot-ai",
+      "source": "./smash-spot-ai",
+      "description": "Smash Spot AI: all-play standings, luck, player usage and IDP start/sit for your Sleeper league"
     }
   ]
 }

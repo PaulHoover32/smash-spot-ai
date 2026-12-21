@@ -1,4 +1,4 @@
-# Sleeper league plugin for Claude
+# Smash Spot AI: Sleeper league plugin for Claude
 
 Ask Claude how your Sleeper fantasy league is really doing: all-play standings, luck, power
 rankings, weekly finishes, lineup what-ifs, player usage (snaps, targets, pass rush, base and
@@ -9,9 +9,9 @@ nickel roles) and IDP start/sit projections in your league's own scoring.
 On claude.ai in a browser (it then works in the Claude apps too):
 
 1. Open **Customize > Plugins** (or go to claude.ai/customize/plugins).
-2. Click **Add > Add marketplace**, enter `PaulHoover32/sleeper-league`, then add the
-   **Sleeper league** plugin.
-3. On the plugin's page, click **Connect** next to **ai-idp**, then **Finish setup**. This turns
+2. Click **Add > Add marketplace**, enter `PaulHoover32/smash-spot-ai`, then add the
+   **smash-spot-ai** plugin.
+3. On the plugin's page, click **Connect** next to **smash-spot-ai**, then **Finish setup**. This turns
    on the IDP projections and player usage. The standings work without it.
 4. Start a new chat and paste:
 
@@ -38,7 +38,7 @@ a slower web fetch and still answers. To let it fetch directly, allow `api.sleep
 - Your league data is fetched when you ask and isn't stored anywhere.
 - Projections are statistical estimates with a floor and ceiling, not a guarantee.
 - To run the helper script yourself: Python 3.9 or newer, standard library only.
-  `python3 sleeper-league/skills/sleeper-team-report/scripts/sleeper.py <league_id>`
+  `python3 smash-spot-ai/skills/sleeper-team-report/scripts/sleeper.py <league_id>`
 
 Stuck? Ask in your league chat or open an issue on this repo.
 
