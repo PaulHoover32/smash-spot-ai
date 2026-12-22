@@ -55,7 +55,8 @@ happened and its message names the host.
 ### The Smash Spot AI connector
 
 This plugin includes the Smash Spot AI connector: IDP projections (`start_sit`, `compare_players`,
-`free_agents`, `idp_matchup`, `role_alerts`, `player_stats`) and player usage (`player_usage`).
+`free_agents`, `idp_matchup`, `role_alerts`, `player_stats`), player usage (`player_usage`) and
+cards for your own results (`show_card`).
 If the user asks for any of that and those tools aren't available, the connector isn't set up
 yet. Tell them: open Customize > Plugins > smash-spot-ai, click **Connect** next to smash-spot-ai,
 then **Finish setup**, and start a new chat. Answer what you can from Sleeper meanwhile. Don't
@@ -63,6 +64,28 @@ suggest adding it as a separate custom connector.
 
 You can fetch any other Sleeper endpoint yourself (transactions, players, drafts); see
 `reference/endpoints.md`.
+
+## Showing results as cards
+
+When the connector's `show_card` tool is available, use it for the main result: standings, all-play,
+luck, power rankings, all-time tables, champions, top players, and two-sided what-ifs or
+head-to-heads. It only draws what you pass, so finish the math and the `verify` checks first.
+
+- **`table`**: `columns` and `rows`, sorted and rounded, team or player first. Set `ranked` when the
+  order is a ranking. Aim for 6 columns or fewer so it fits a phone; the limits are 8 columns and
+  40 rows.
+- **`headtohead`**: `left`, `right`, a one-line `verdict`, and `compare` lines. Pass `left_win_pct`,
+  `floor` or `ceiling` only if you calculated them.
+- **`rows`**: a player or team list with one big number each. For bars, pass `bar_to` and one
+  `scale_max`.
+- **`alert`**: short league notes, such as a role change or a data problem.
+- Put definitions ("Luck = wins minus expected wins") and the weeks covered in `notes` and
+  `subtitle`.
+- **After the card, write a short takeaway.** Don't repeat the table in text.
+- One or two cards per answer. A single number or a yes/no needs no card.
+- The connector's own tools (`start_sit`, `player_usage` and so on) already draw cards. Don't pass
+  their results to `show_card`.
+- **If the tool isn't available, or a call fails twice,** print a markdown table instead.
 
 ## Rules
 
@@ -79,7 +102,8 @@ You can fetch any other Sleeper endpoint yourself (transactions, players, drafts
 - **Never pull the all-player projections feed** (`/projections/nfl/...` with no position
   filter). It's about 5 MB a week.
 - **Use team names** (`sl.team_names()`), never raw roster or user IDs, in what you show.
-- **Don't store or publish league data.** Work in the sandbox and answer in the chat.
+- **Don't store or publish league data.** Work in the sandbox and answer in the chat. `show_card` sends
+  the numbers on the card to the Smash Spot server to draw them; it doesn't store or log them.
 
 ## What the helpers return
 
@@ -259,7 +283,7 @@ history needs code: say so.
 
 ## Example approaches (adapt freely)
 
-- **"How is my league really doing?"** Fetch, run `verify` then `standings`, and show a table:
+- **"How is my league really doing?"** Fetch, run `verify` then `standings`, and show a ranked table card:
   record, points for, all-play record, expected wins and luck. Sort by all-play. Call out the
   luckiest and unluckiest teams in a sentence each.
 - **"Who's been unlucky lately?"** Run `standings()` on just the last 4 weeks.
