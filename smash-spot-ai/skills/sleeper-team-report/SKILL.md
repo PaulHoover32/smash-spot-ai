@@ -48,7 +48,7 @@ happened and its message names the host.
 | `SLEEPER_BLOCKED` | Code can't reach the host (domain not allowed, or offline) | Use the web fetch path. Tell the user once, at the end, that allowing the domain makes it faster |
 | `SLEEPER_NOT_FOUND` | No such league or user | Ask the user to check the league ID or username. Don't guess another |
 | `SLEEPER_UNAVAILABLE` | Sleeper is down, slow or rate-limiting | Retry once after a few seconds, then say Sleeper isn't answering |
-| `FLEAFLICKER_BLOCKED` | Code can't reach `www.fleaflicker.com` | Tell the user to allow `www.fleaflicker.com` (Settings > Capabilities) and start a new chat. Team-level history can use web fetch meanwhile; player history needs code |
+| `FLEAFLICKER_BLOCKED` | Code can't reach `www.fleaflicker.com` | Always tell the user to allow `www.fleaflicker.com` (Settings > Capabilities) and start a new chat; it is a separate setting from Sleeper's. Meanwhile get season records with web fetch ("Fleaflicker without code access" below). Player history needs code |
 | `FLEAFLICKER_NOT_FOUND` | No such league or season, or a private league | Ask the user to check the link and that the league is public. A short number may be a Sleeper username instead: try that once |
 | `FLEAFLICKER_UNAVAILABLE` | Fleaflicker is down or answered the wrong week, after the reader's own retry | Don't retry again. Say Fleaflicker isn't answering and offer the seasons you already have |
 
@@ -67,11 +67,14 @@ You can fetch any other Sleeper endpoint yourself (transactions, players, drafts
 
 ## Showing results as cards
 
-When the connector's `show_card` tool is available, use it for the main result: standings, all-play,
-luck, power rankings, all-time tables, champions, top players, and two-sided what-ifs or
-head-to-heads. It only draws what you pass, so finish the math and the `verify` checks first.
+**If your answer would contain a table, draw it with the connector's `show_card` instead of typing a
+markdown table.** That covers every table, small ones too: one team's record by season, standings,
+all-play, luck, power rankings, all-time tables, champions, top players, and two-sided what-ifs or
+head-to-heads. It holds for follow-up answers in the same chat and for data you got by web fetch. If
+`show_card` isn't loaded, search your tools for it before deciding it isn't available. It only draws
+what you pass, so finish the math and the checks first.
 
-- **`table`**: `columns` and `rows`, sorted and rounded, team or player first. Set `ranked` when the
+- **`table`**: `columns` and `rows`, sorted and rounded, with the team, player or season first. Set `ranked` when the
   order is a ranking. Aim for 6 columns or fewer so it fits a phone; the limits are 8 columns and
   40 rows.
 - **`headtohead`**: `left`, `right`, a one-line `verdict`, and `compare` lines. Pass `left_win_pct`,
@@ -202,7 +205,8 @@ m["players"]["<player_id>"]["target_share_l4"]
 
 ## League history across platforms
 
-For "all-time" questions, and for a league that started on Fleaflicker and moved to Sleeper. Load
+For "all-time" questions, any past Fleaflicker season, a record "across Sleeper and Fleaflicker", and
+a league that started on Fleaflicker and moved to Sleeper. Load
 `scripts/history.py` the same way as `sleeper.py`; it imports `sleeper.py` and `fleaflicker.py`
 itself. Endpoints and quirks: `reference/fleaflicker.md`.
 
@@ -236,7 +240,8 @@ they read Fleaflicker's own free-agent list.
 3. **Fetch.** `h.sleeper_season(league)` for each Sleeper season and `h.ff.fetch_season(id, year)` for
    each Fleaflicker one (about 18 calls a season). Add each with `h.add_season(archive, s)` to
    `archive = h.new_archive()`. If a year exists on both sites, `add_season` raises: show both
-   records and ask which counts, then `h.drop_season` the other. Nothing is double-counted.
+   records and ask which counts, then `h.drop_season` the other. Nothing is double-counted. One team's
+   matching record doesn't make them the same season: compare every manager's.
 4. **Check.** `h.verify_season(s)` on every season, Fleaflicker included: it compares the games with
    the site's own standings. Same rule as `sl.verify()`: no records until `problems` is empty.
 5. **Managers.** `h.propose_managers(archive["seasons"])` groups owners into people: the same owner ID
@@ -279,9 +284,21 @@ guessing, and give the match rate if it's under 95%. `sl.load_ids()` needs
 `obqrytnnrjikpunnpbvf.supabase.co` allowed, like `load_metrics()`. BN, IR and TAXI rows aren't
 starts.
 
-**Without code access**, web fetch can give team-level history (standings and scores from the
-endpoints in `reference/fleaflicker.md`), with `verify_season` run on the rebuilt records. Player
-history needs code: say so.
+**Fleaflicker without code access.** Don't read the league's web page: it shows only one season. Web
+fetch the API instead, once per season, asking for each team's name, owner, wins, losses, ties and
+points exactly as written:
+
+`https://www.fleaflicker.com/api/FetchLeagueStandings?sport=NFL&league_id=<id>&season=<year>`
+
+A year the league didn't play repeats another season's numbers, so drop a year whose standings match
+a later one. These are the site's own totals: enough for a record by season, and say they weren't
+checked against the games. All-play, luck and head-to-head also need every week's scores (endpoints in
+`reference/fleaflicker.md`), with `verify_season` run on the rebuilt records. Player history needs
+code: say so.
+
+Never say past Fleaflicker seasons can't be read, or ask the user to paste standings, until both the
+code and the API fetch have failed. Then name the setting: allow `www.fleaflicker.com` in Settings >
+Capabilities and start a new chat.
 
 ## Example approaches (adapt freely)
 
