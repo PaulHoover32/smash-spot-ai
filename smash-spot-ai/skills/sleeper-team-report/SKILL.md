@@ -86,6 +86,8 @@ head-to-heads. It only draws what you pass, so finish the math and the `verify` 
 - The connector's own tools (`start_sit`, `player_usage` and so on) already draw cards. Don't pass
   their results to `show_card`.
 - **If the tool isn't available, or a call fails twice,** print a markdown table instead.
+- **If the user says no card appeared,** their chat app isn't showing cards. Print the markdown table and
+  don't call `show_card` again in that chat. Don't say a card is on screen: you can't see whether it is.
 
 ## Rules
 
