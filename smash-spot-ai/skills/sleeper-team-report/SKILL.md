@@ -55,8 +55,11 @@ happened and its message names the host.
 ### The Smash Spot AI connector
 
 This plugin includes the Smash Spot AI connector: IDP projections (`start_sit`, `compare_players`,
-`free_agents`, `idp_matchup`, `role_alerts`, `player_stats`), player usage (`player_usage`) and
-cards for your own results (`show_card`).
+`free_agents`, `idp_matchup`, `role_alerts`, `player_stats`), season ranks at a position
+(`season_ranks`), player usage (`player_usage`) and cards for your own results (`show_card`). When
+asked how a defender's season compares or who leads DL, LB or DB, call `season_ranks`
+with their league ID (ask for it if you don't have it) so the ranks match their league's scoring;
+don't work the ranks out yourself.
 If the user asks for any of that and those tools aren't available, the connector isn't set up
 yet. Tell them: open Customize > Plugins > smash-spot-ai, click **Connect** next to smash-spot-ai,
 then **Finish setup**, and start a new chat. Answer what you can from Sleeper meanwhile. Don't
